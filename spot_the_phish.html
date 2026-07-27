@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Spot the Phish — A Teen Cybersecurity Simulator</title>
+<style>
+  :root {
+    --navy: #1a202c; --red: #c53030; --teal: #2c7a7b; --green: #2f855a;
+    --grey: #4a5568; --light: #f7fafc;
+  }
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; background: var(--light);
+         margin: 0; padding: 0; color: var(--navy); }
+  header { background: var(--navy); color: white; padding: 28px 20px; text-align: center; }
+  header h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0; color: #cbd5e0; font-size: 15px; }
+  #app { max-width: 640px; margin: 30px auto; padding: 0 16px 60px; }
+  .card { background: white; border-radius: 14px; padding: 26px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .progress { text-align: center; font-size: 13px; color: var(--grey); margin-bottom: 14px; }
+  .scenario-box { background: var(--light); border-radius: 10px; padding: 18px; margin: 16px 0;
+                   font-size: 15px; line-height: 1.55; white-space: pre-line; }
+  .scenario-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
+                     color: var(--grey); font-weight: bold; margin-bottom: 6px; }
+  .btn-row { display: flex; gap: 12px; margin-top: 20px; }
+  button { flex: 1; padding: 14px; border: none; border-radius: 9px; font-size: 15px;
+           font-weight: bold; cursor: pointer; color: white; }
+  .btn-phish { background: var(--red); }
+  .btn-legit { background: var(--teal); }
+  button:hover { filter: brightness(1.08); }
+  .feedback { margin-top: 18px; padding: 16px; border-radius: 10px; font-size: 14.5px; line-height: 1.5; }
+  .correct { background: #f0fff4; border: 1px solid var(--green); color: #22543d; }
+  .incorrect { background: #fff5f5; border: 1px solid var(--red); color: #742a2a; }
+  .next-btn { margin-top: 16px; background: var(--navy); }
+  .score-screen { text-align: center; }
+  .score-num { font-size: 48px; font-weight: bold; color: var(--teal); margin: 10px 0; }
+  .restart-btn { background: var(--grey); margin-top: 10px; }
+  footer { text-align: center; font-size: 12px; color: #a0aec0; padding: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔍 Spot the Phish</h1>
+  <p>A safe training simulator — no real accounts, links, or logins involved.</p>
+</header>
+<div id="app"></div>
+<footer>Built for COMP6441 — "How Teens Get Hacked Online" &middot; illustrative scenarios only</footer>
+
+<script>
+const scenarios = [
+  {
+    label: "Instagram DM",
+    text: "@zara_xo: OMG you actually won the Nike x Travis Scott giveaway!! Just verify your login here before midnight or it goes to the next person \u2192 insta-giveaway-verify.net",
+    isPhish: true,
+    explain: "Manufactured urgency (\"before midnight\"), a disproportionate reward, and a login link on a domain that isn't Instagram's. Classic giveaway phishing."
+  },
+  {
+    label: "Discord DM",
+    text: "Hey, Discord Support here. We noticed unusual activity on your account. Please disable 2FA temporarily and confirm your password below so we can secure it.",
+    isPhish: true,
+    explain: "Real support will never ask you to disable 2FA or send your password. This is a credential-harvesting attempt impersonating support."
+  },
+  {
+    label: "Email notification",
+    text: "Your Spotify Premium receipt for this month is attached. Manage your subscription anytime in Account Settings within the app.",
+    isPhish: false,
+    explain: "No urgency, no request for credentials, no suspicious link — just a routine receipt notice. Still worth checking the sender address, but nothing here is a red flag."
+  },
+  {
+    label: "Snapchat message",
+    text: "hey it's Maya, lol I found this site that gives free Snap+ if u log in with ur snap accout, try it -> snapchat-plus-free.top",
+    isPhish: true,
+    explain: "A friend's account promoting a 'free premium feature' site on a suspicious .top domain is a very common account-takeover chain — the message is likely not really from Maya."
+  },
+  {
+    label: "School portal email",
+    text: "Reminder: Year 11 timetable changes take effect Monday. Check the student portal (the same one you already log into) for your updated schedule.",
+    isPhish: false,
+    explain: "Routine, low-stakes, no link to an external site, no request for credentials or urgency. A normal school notice."
+  },
+  {
+    label: "Text message",
+    text: "Your parcel could not be delivered. Pay a $2.50 redelivery fee within 2 hours to avoid return: [link]",
+    isPhish: true,
+    explain: "Small 'fee' scams rely on the amount seeming too small to worry about, plus a tight deadline — a well-known SMS phishing (smishing) pattern."
+  }
+];
+
+let idx = 0, score = 0, answered = false;
+
+function render() {
+  const app = document.getElementById("app");
+  if (idx >= scenarios.length) {
+    app.innerHTML = `
+      <div class="card score-screen">
+        <div class="scenario-label">Results</div>
+        <div class="score-num">${score} / ${scenarios.length}</div>
+        <p>${score === scenarios.length ? "Perfect score — you caught every one." :
+             score >= scenarios.length/2 ? "Solid instincts, but a couple slipped through." :
+             "These patterns take practice — worth a re-read of the guide."}</p>
+        <button class="restart-btn" onclick="restart()">Try again</button>
+      </div>`;
+    return;
+  }
+  const s = scenarios[idx];
+  answered = false;
+  app.innerHTML = `
+    <div class="progress">Scenario ${idx+1} of ${scenarios.length} &middot; Score: ${score}</div>
+    <div class="card">
+      <div class="scenario-label">${s.label}</div>
+      <div class="scenario-box">${s.text}</div>
+      <div class="btn-row">
+        <button class="btn-phish" onclick="answer(true)">🚩 Phishing / Scam</button>
+        <button class="btn-legit" onclick="answer(false)">✅ Looks Legit</button>
+      </div>
+      <div id="feedback"></div>
+    </div>`;
+}
+
+function answer(choice) {
+  if (answered) return;
+  answered = true;
+  const s = scenarios[idx];
+  const correct = choice === s.isPhish;
+  if (correct) score++;
+  document.getElementById("feedback").innerHTML = `
+    <div class="feedback ${correct ? 'correct' : 'incorrect'}">
+      <strong>${correct ? "Correct" : "Not quite"} — this was ${s.isPhish ? "a phishing attempt" : "legitimate"}.</strong><br>
+      ${s.explain}
+    </div>
+    <button class="next-btn" style="width:100%" onclick="next()">Next</button>`;
+}
+
+function next() { idx++; render(); }
+function restart() { idx = 0; score = 0; render(); }
+render();
+</script>
+</body>
+</html>
